@@ -5,3 +5,4 @@ qrcode==8.0
 reportlab==4.3.1
 python-dotenv==1.0.1
 pytest==8.3.4
+gunicorn==23.0.0; sys_platform != "win32"

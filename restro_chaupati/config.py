@@ -18,11 +18,15 @@ def _as_bool(value: str | None, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+_RAILWAY_VOL = (os.environ.get("RAILWAY_VOLUME_MOUNT_PATH") or "").strip()
+_DATA_DIR = Path(_RAILWAY_VOL) if _RAILWAY_VOL else (BASE_DIR / "instance")
+
+
 def _load_or_create_secret_key() -> str:
     env_key = (os.environ.get("SECRET_KEY") or "").strip()
     if env_key:
         return env_key
-    secret_file = BASE_DIR / "instance" / ".secret_key"
+    secret_file = _DATA_DIR / ".secret_key"
     secret_file.parent.mkdir(parents=True, exist_ok=True)
     if secret_file.exists():
         stored = secret_file.read_text(encoding="utf-8").strip()
@@ -31,6 +35,32 @@ def _load_or_create_secret_key() -> str:
     generated = secrets.token_hex(32)
     secret_file.write_text(generated, encoding="utf-8")
     return generated
+
+
+def _resolve_database_path() -> str:
+    raw = (os.environ.get("DATABASE_PATH") or "").strip()
+    if raw:
+        return str((BASE_DIR / raw).resolve() if not os.path.isabs(raw) else Path(raw))
+    return str((_DATA_DIR / "restro_chaupati.db").resolve())
+
+
+def _resolve_upload_folder() -> str:
+    raw = (os.environ.get("UPLOAD_FOLDER") or "").strip()
+    if raw:
+        return str((BASE_DIR / raw).resolve() if not os.path.isabs(raw) else Path(raw))
+    if _RAILWAY_VOL:
+        return str((Path(_RAILWAY_VOL) / "uploads").resolve())
+    return str((BASE_DIR / "uploads").resolve())
+
+
+def _resolve_app_base_url() -> str:
+    explicit = (os.environ.get("APP_BASE_URL") or "").strip().rstrip("/")
+    if explicit:
+        return explicit
+    railway_domain = (os.environ.get("RAILWAY_PUBLIC_DOMAIN") or "").strip().strip("/")
+    if railway_domain:
+        return f"https://{railway_domain}"
+    return ""
 
 
 class Config:
@@ -42,12 +72,8 @@ class Config:
     # Never expose interactive debugger or stack traces unless explicitly enabled
     DEBUG = _as_bool(os.environ.get("FLASK_DEBUG"), default=False)
 
-    DATABASE_PATH = str(
-        (BASE_DIR / os.environ.get("DATABASE_PATH", "instance/restro_chaupati.db")).resolve()
-        if not os.path.isabs(os.environ.get("DATABASE_PATH", "instance/restro_chaupati.db"))
-        else Path(os.environ["DATABASE_PATH"])
-    )
-    UPLOAD_FOLDER = str((BASE_DIR / "uploads").resolve())
+    DATABASE_PATH = _resolve_database_path()
+    UPLOAD_FOLDER = _resolve_upload_folder()
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB upload limit
     ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 
@@ -62,7 +88,7 @@ class Config:
     )
 
     # Deployment URL (required before generating production table QR codes)
-    APP_BASE_URL = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+    APP_BASE_URL = _resolve_app_base_url()
 
     # Bootstrap credentials read strictly from environment variables (no hardcoded defaults)
     DEFAULT_ADMIN_USERNAME = os.environ.get("DEFAULT_ADMIN_USERNAME", "admin")
