@@ -1,0 +1,59 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Tables | Admin | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 1rem;color:var(--cocoa);">Dining Tables</h1>
+
+<div class="card" style="margin-bottom:1.25rem;">
+  <h2 style="margin:0 0 0.75rem;font-size:1.05rem;">Add Dining Table</h2>
+  <form method="post" action="{{ url_for('admin.tables_manage') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create">
+    <div class="form-grid">
+      <div class="field">
+        <label for="t-code">Table Code</label>
+        <input id="t-code" name="table_code" required placeholder="e.g. T11">
+      </div>
+      <div class="field">
+        <label for="t-name">Display Name</label>
+        <input id="t-name" name="display_name" placeholder="e.g. Patio Table 11">
+      </div>
+      <div class="field">
+        <label for="t-cap">Capacity</label>
+        <input id="t-cap" name="capacity" type="number" min="1" max="20" value="4">
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary" style="margin-top:0.8rem;">Create Table</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Code</th><th>Display Name</th><th>Seats</th><th>Customer Menu URL</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for t in tables %}
+        <tr>
+          <td><strong>{{ t.table_code }}</strong></td>
+          <td>{{ t.display_name }}</td>
+          <td>{{ t.capacity }}</td>
+          <td><a href="{{ url_for('customer.menu', table=t.table_code) }}" target="_blank">/menu?table={{ t.table_code }}</a></td>
+          <td>{{ 'Active' if t.active else 'Inactive' }}</td>
+          <td>
+            <form method="post" action="{{ url_for('admin.tables_manage') }}" style="margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="toggle">
+              <input type="hidden" name="table_id" value="{{ t.id }}">
+              <input type="hidden" name="active" value="{{ 0 if t.active else 1 }}">
+              <button type="submit" class="btn btn-sm {{ 'btn-outline' if t.active else 'btn-success' }}">
+                {{ 'Deactivate' if t.active else 'Activate' }}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

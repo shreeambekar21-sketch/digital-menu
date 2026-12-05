@@ -1,0 +1,203 @@
+{% extends "customer/base_customer.html" %}
+{% block title %}Review Cart — {{ table.display_name }} | {{ brand_name }}{% endblock %}
+
+{% block header_extra %}
+<a href="{{ url_for('customer.menu', table=table.table_code) }}" class="btn-replay-intro" style="text-decoration:none;display:inline-flex;align-items:center;">← Back to Menu</a>
+{% endblock %}
+
+{% block content %}
+<section style="max-width: 44rem; margin: 0 auto;">
+  <div style="margin-bottom: 1rem;">
+    <p class="hero-kicker" style="color: var(--terracotta);">Order Review &bull; {{ table.display_name }} ({{ table.table_code }})</p>
+    <h1 style="margin: 0 0 0.35rem; font-family: var(--font-display); color: var(--cocoa); font-size: 1.85rem;">Confirm Your Table Order</h1>
+    {% if open_session %}
+    <div style="background: var(--success-bg); color: var(--success); border: 1px solid rgba(47,133,90,0.3); padding: 0.65rem 0.9rem; border-radius: 10px; font-size: 0.88rem; font-weight: 600;">
+      Your table has an open dining session. This order will be added to your running table bill.
+    </div>
+    {% endif %}
+  </div>
+
+  <div id="cart-review-alert" style="display:none; background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(197,48,48,0.3); padding: 0.75rem 1rem; border-radius: 12px; margin-bottom: 1rem; font-weight: 600;"></div>
+
+  <div id="cart-review-panel" style="background: var(--cream-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.15rem; box-shadow: var(--shadow-sm);">
+    <div id="cart-review-lines" style="display:flex;flex-direction:column;gap:0.75rem;">
+      <p style="color:var(--slate);margin:0;">Validating your cart with the kitchen menu...</p>
+    </div>
+
+    <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+      <label for="review-special-notes" style="display:block;font-size:0.86rem;font-weight:700;color:var(--cocoa);margin-bottom:0.35rem;">
+        Order-wide Kitchen / Service Instructions (Optional)
+      </label>
+      <textarea id="review-special-notes" rows="2" maxlength="300" placeholder="e.g. Bring starters first, extra chutney, mild spice" style="width:100%;padding:0.65rem 0.8rem;border-radius:10px;border:1px solid var(--border);font-size:0.9rem;"></textarea>
+    </div>
+
+    <div style="margin-top: 1rem; padding: 0.9rem; background: var(--cream); border-radius: 12px; display:flex; flex-direction:column; gap:0.35rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:1.08rem;font-weight:800;color:var(--cocoa);">
+        <span>Verified Order Subtotal</span>
+        <span id="review-subtotal" style="font-variant-numeric:tabular-nums;">₹0.00</span>
+      </div>
+      <p style="margin:0;font-size:0.78rem;color:var(--slate);">
+        Taxes and applicable charges (if configured) are calculated on the final table bill when staff closes your session.
+      </p>
+    </div>
+
+    <div style="margin-top: 1.1rem; display:flex; flex-wrap:wrap; gap:0.7rem;">
+      <a href="{{ url_for('customer.menu', table=table.table_code) }}" class="btn-details" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:0.7rem 1.1rem;font-size:0.9rem;">+ Add More Items</a>
+      <button type="button" id="submit-order-btn" class="btn-primary-full" style="flex:1;min-width:210px;" disabled>
+        Place Order for {{ table.table_code }}
+      </button>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const tableCode = "{{ table.table_code }}";
+  const storageKey = `rc_cart_${tableCode}`;
+  const idempotencyKey = "{{ idempotency_key }}";
+  const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+  const linesBox = document.getElementById("cart-review-lines");
+  const subtotalEl = document.getElementById("review-subtotal");
+  const alertBox = document.getElementById("cart-review-alert");
+  const notesInput = document.getElementById("review-special-notes");
+  const submitBtn = document.getElementById("submit-order-btn");
+
+  let cart = { table_code: tableCode, items: [], special_notes: "" };
+  try {
+    const parsed = JSON.parse(localStorage.getItem(storageKey) || "null");
+    if (parsed && Array.isArray(parsed.items)) cart = parsed;
+  } catch (_e) {}
+
+  if (notesInput) notesInput.value = cart.special_notes || "";
+
+  function showError(msg) {
+    alertBox.textContent = msg;
+    alertBox.style.display = "block";
+  }
+
+  function clearError() {
+    alertBox.textContent = "";
+    alertBox.style.display = "none";
+  }
+
+  function escapeHtml(text) {
+    const d = document.createElement("div");
+    d.textContent = text || "";
+    return d.innerHTML;
+  }
+
+  async function refreshPreview() {
+    clearError();
+    if (!cart.items || cart.items.length === 0) {
+      linesBox.innerHTML = `
+        <div class="empty-state">
+          <p style="margin:0 0 0.5rem;font-weight:700;color:var(--cocoa);">Your cart for {{ table.display_name }} is empty.</p>
+          <a href="{{ url_for('customer.menu', table=table.table_code) }}" style="color:var(--terracotta);font-weight:700;">Browse Menu</a>
+        </div>`;
+      subtotalEl.textContent = "₹0.00";
+      submitBtn.disabled = true;
+      return;
+    }
+
+    const resp = await fetch("/api/cart/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify({ table_code: tableCode, items: cart.items }),
+    });
+    const data = await resp.json();
+    if (!data.ok) {
+      showError(data.error || "Unable to verify cart items.");
+      submitBtn.disabled = true;
+      return;
+    }
+
+    linesBox.innerHTML = data.items.map((item, idx) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.8rem;padding-bottom:0.75rem;border-bottom:1px solid var(--border);">
+        <div style="flex:1;">
+          <div style="font-weight:700;color:var(--cocoa);">${escapeHtml(item.name)}</div>
+          <div style="font-size:0.8rem;color:var(--slate);">${escapeHtml(item.food_type)} &bull; ₹${item.unit_price} &times; ${item.quantity}</div>
+          ${item.notes ? `<div style="font-size:0.78rem;color:var(--terracotta);">Note: ${escapeHtml(item.notes)}</div>` : ""}
+        </div>
+        <div style="display:flex;align-items:center;gap:0.65rem;">
+          <div class="qty-stepper">
+            <button type="button" data-rev-dec="${idx}" aria-label="Decrease quantity">−</button>
+            <span>${item.quantity}</span>
+            <button type="button" data-rev-inc="${idx}" aria-label="Increase quantity">+</button>
+          </div>
+          <div style="min-width:74px;text-align:right;font-weight:800;color:var(--cocoa);font-variant-numeric:tabular-nums;">₹${item.line_total}</div>
+        </div>
+      </div>
+    `).join("");
+
+    subtotalEl.textContent = `₹${data.subtotal}`;
+    submitBtn.disabled = false;
+  }
+
+  linesBox.addEventListener("click", (e) => {
+    const inc = e.target.closest("[data-rev-inc]");
+    const dec = e.target.closest("[data-rev-dec]");
+    if (inc) {
+      const idx = Number(inc.dataset.revInc);
+      cart.items[idx].quantity = Math.min(25, cart.items[idx].quantity + 1);
+      localStorage.setItem(storageKey, JSON.stringify(cart));
+      refreshPreview();
+    } else if (dec) {
+      const idx = Number(dec.dataset.revDec);
+      cart.items[idx].quantity -= 1;
+      if (cart.items[idx].quantity <= 0) cart.items.splice(idx, 1);
+      localStorage.setItem(storageKey, JSON.stringify(cart));
+      refreshPreview();
+    }
+  });
+
+  if (notesInput) {
+    notesInput.addEventListener("input", () => {
+      cart.special_notes = notesInput.value;
+      localStorage.setItem(storageKey, JSON.stringify(cart));
+    });
+  }
+
+  let isSubmitting = false;
+  submitBtn.addEventListener("click", async () => {
+    if (isSubmitting || !cart.items.length) return;
+    isSubmitting = true;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Sending order to kitchen...";
+    clearError();
+
+    try {
+      const resp = await fetch("/order/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({
+          table_code: tableCode,
+          items: cart.items,
+          special_notes: notesInput ? notesInput.value : "",
+          idempotency_key: idempotencyKey,
+        }),
+      });
+      const data = await resp.json();
+      if (!data.ok) {
+        showError(data.error || "Could not submit order.");
+        isSubmitting = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = `Place Order for ${tableCode}`;
+        return;
+      }
+      localStorage.removeItem(storageKey);
+      window.location.href = data.status_url;
+    } catch (_err) {
+      showError("Network error while submitting order. Please try again.");
+      isSubmitting = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = `Place Order for ${tableCode}`;
+    }
+  });
+
+  refreshPreview();
+})();
+</script>
+{% endblock %}

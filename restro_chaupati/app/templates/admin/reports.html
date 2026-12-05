@@ -1,0 +1,76 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Reports | Admin | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 1rem;color:var(--cocoa);">Sales &amp; Operations Reports</h1>
+
+<div class="card" style="margin-bottom:1.15rem;border-left:4px solid var(--gold);">
+  <form method="get" action="{{ url_for('admin.reports') }}" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:end;">
+    <div class="field" style="min-width:165px;">
+      <label for="rep-start">Start Date</label>
+      <input id="rep-start" name="start_date" type="date" value="{{ start_date }}">
+    </div>
+    <div class="field" style="min-width:165px;">
+      <label for="rep-end">End Date</label>
+      <input id="rep-end" name="end_date" type="date" value="{{ end_date }}">
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm">Apply Date Filter</button>
+    <a href="{{ url_for('admin.reports') }}" class="btn btn-outline btn-sm">All Time</a>
+    <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-left:auto;">
+      <a href="{{ url_for('admin.reports', start_date=today_str, end_date=today_str) }}" class="btn btn-outline btn-sm">Today</a>
+      <a href="{{ url_for('admin.reports', start_date=seven_days_ago, end_date=today_str) }}" class="btn btn-outline btn-sm">Last 7 Days</a>
+      <a href="{{ url_for('admin.reports', start_date=thirty_days_ago, end_date=today_str) }}" class="btn btn-outline btn-sm">Last 30 Days</a>
+    </div>
+  </form>
+  {% if start_date or end_date %}
+  <p style="margin:0.65rem 0 0;font-size:0.82rem;color:var(--terracotta);font-weight:700;">
+    Showing filtered results: {{ start_date or 'Beginning' }} to {{ end_date or 'Present' }}
+  </p>
+  {% endif %}
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Finalized Invoices</div>
+    <div class="kpi-value">{{ summary.invoice_count }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Invoiced (Net)</div>
+    <div class="kpi-value">{{ summary.total_invoiced | inr }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Tax Collected</div>
+    <div class="kpi-value">{{ summary.total_tax | inr }}</div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem;">
+  <div class="card">
+    <h2 style="margin:0 0 0.7rem;font-size:1.05rem;">Paid Collections by Method</h2>
+    <table class="data-table">
+      <thead><tr><th>Method</th><th>Total Paid</th></tr></thead>
+      <tbody>
+        {% for m, amt in summary.by_method.items() %}
+        <tr><td>{{ m }}</td><td><strong>{{ amt | inr }}</strong></td></tr>
+        {% else %}
+        <tr><td colspan="2" style="color:var(--slate);">No paid transactions in selected range.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2 style="margin:0 0 0.7rem;font-size:1.05rem;">Top Ordered Dishes</h2>
+    <table class="data-table">
+      <thead><tr><th>Dish</th><th>Qty Ordered</th></tr></thead>
+      <tbody>
+        {% for item in summary.top_items %}
+        <tr><td>{{ item.name }}</td><td><strong>{{ item.qty_sold }}</strong></td></tr>
+        {% else %}
+        <tr><td colspan="2" style="color:var(--slate);">No order data in selected range.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

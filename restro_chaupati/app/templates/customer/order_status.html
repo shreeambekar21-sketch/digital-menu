@@ -1,0 +1,127 @@
+{% extends "customer/base_customer.html" %}
+{% block title %}Order {{ order.order_number }} | {{ brand_name }}{% endblock %}
+
+{% block header_extra %}
+<a href="{{ url_for('customer.menu', table=order.table_code) }}" class="btn-cart-header" style="text-decoration:none;">+ Order More</a>
+{% endblock %}
+
+{% block content %}
+<section style="max-width: 42rem; margin: 0 auto;">
+  <div style="background: var(--cream-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.4rem; box-shadow: var(--shadow-md);">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:0.75rem; padding-bottom:1rem; border-bottom:1px solid var(--border);">
+      <div>
+        <p class="hero-kicker" style="color: var(--terracotta); margin-bottom:0.2rem;">Order Reference</p>
+        <h1 style="margin:0; font-family:var(--font-display); color:var(--cocoa); font-size:1.6rem;">{{ order.order_number }}</h1>
+        <p style="margin:0.2rem 0 0; font-size:0.86rem; color:var(--slate);">{{ order.table_display_name }} ({{ order.table_code }})</p>
+      </div>
+      <div style="text-align:right;">
+        <span id="live-status-badge" style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.42rem 0.9rem;border-radius:999px;font-size:0.85rem;font-weight:700;background:var(--success-bg);color:var(--success);border:1px solid rgba(47,133,90,0.3);">
+          Status: {{ order.status }}
+        </span>
+        <div style="font-size:0.74rem; color:var(--slate); margin-top:0.35rem;">Auto-refreshing live</div>
+      </div>
+    </div>
+
+    {% set step_labels = ['Received', 'Preparing', 'Ready', 'Served'] %}
+    {% set status_to_idx = {'New': 0, 'Accepted': 0, 'Preparing': 1, 'Ready': 2, 'Served': 3} %}
+    {% set active_idx = status_to_idx.get(order.status, -1) %}
+    <div id="status-stepper" class="order-progress-track" aria-label="Order progress" {% if order.status == 'Cancelled' %}hidden{% endif %}>
+      {% for label in step_labels %}
+      {% set state_cls = 'is-current' if loop.index0 == active_idx else ('is-done' if loop.index0 < active_idx else '') %}
+      <div class="order-step-node {{ state_cls }}" data-step-index="{{ loop.index0 }}">
+        <span class="order-step-dot">{{ '✓' if loop.index0 < active_idx else loop.index }}</span>
+        <span class="order-step-label">{{ label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div id="cancelled-banner" style="background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(197,48,48,0.3); border-radius: 12px; padding: 0.85rem 1rem; margin: 1rem 0;" {% if order.status != 'Cancelled' %}hidden{% endif %}>
+      <strong>Order Cancelled:</strong>
+      <span id="cancelled-reason">{{ order.rejection_reason or 'Cancelled by restaurant staff.' }}</span>
+    </div>
+
+    <h2 style="font-family:var(--font-display); font-size:1.15rem; color:var(--cocoa); margin: 1rem 0 0.6rem;">Ordered Items</h2>
+    <div style="display:flex; flex-direction:column; gap:0.55rem;">
+      {% for item in order['items'] %}
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.6rem; padding-bottom:0.55rem; border-bottom:1px solid var(--border);">
+        <div>
+          <div style="font-weight:700; color:var(--cocoa);">{{ item.item_name_snapshot }} &times; {{ item.quantity }}</div>
+          <div style="font-size:0.78rem; color:var(--slate);">{{ item.food_type_snapshot }} &bull; {{ item.unit_price_snapshot | inr }} each</div>
+          {% if item.notes %}
+          <div style="font-size:0.78rem; color:var(--terracotta);">Note: {{ item.notes }}</div>
+          {% endif %}
+        </div>
+        <div style="font-weight:700; color:var(--cocoa); font-variant-numeric:tabular-nums;">
+          {{ line_total_inr(item.unit_price_snapshot, item.quantity) }}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if order.special_notes %}
+    <div style="margin-top:0.85rem; padding:0.65rem 0.85rem; background:var(--cream); border-radius:10px; font-size:0.86rem;">
+      <strong style="color:var(--cocoa);">Order Instructions:</strong> {{ order.special_notes }}
+    </div>
+    {% endif %}
+
+    <div style="margin-top:1rem; padding:0.9rem; background:var(--cream); border-radius:12px; display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-weight:700; color:var(--cocoa);">Order Subtotal (Provisional)</span>
+      <span style="font-weight:800; font-size:1.1rem; color:var(--cocoa); font-variant-numeric:tabular-nums;">{{ subtotal | inr }}</span>
+    </div>
+
+    <p style="margin:0.85rem 0 0; font-size:0.82rem; color:var(--slate);">
+      Need to add more dishes? Tap <strong>+ Order More</strong> to append another order to {{ order.table_code }}'s running table bill. Ask our staff when you are ready for the final GST bill and Cash / UPI / Card payment.
+    </p>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const apiUrl = "{{ url_for('customer.order_status_api', order_id=order.id, token=order.public_token) }}";
+  const badge = document.getElementById("live-status-badge");
+  const stepper = document.getElementById("status-stepper");
+  const cancelledBanner = document.getElementById("cancelled-banner");
+  const cancelledReason = document.getElementById("cancelled-reason");
+  const statusToIdx = { New: 0, Accepted: 0, Preparing: 1, Ready: 2, Served: 3 };
+
+  async function pollStatus() {
+    try {
+      const resp = await fetch(apiUrl, { cache: "no-store" });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!data.ok) return;
+
+      badge.textContent = `Status: ${data.status}`;
+      if (data.status === "Cancelled") {
+        badge.style.background = "var(--danger-bg)";
+        badge.style.color = "var(--danger)";
+        badge.style.borderColor = "rgba(197,48,48,0.3)";
+        if (stepper) stepper.hidden = true;
+        if (cancelledBanner) cancelledBanner.hidden = false;
+        if (cancelledReason) cancelledReason.textContent = data.rejection_reason || "Cancelled by staff.";
+      } else {
+        const activeIdx = statusToIdx[data.status] ?? -1;
+        document.querySelectorAll("[data-step-index]").forEach((el) => {
+          const idx = Number(el.dataset.stepIndex);
+          el.classList.remove("is-done", "is-current");
+          const dot = el.querySelector(".order-step-dot");
+          if (idx < activeIdx) {
+            el.classList.add("is-done");
+            if (dot) dot.textContent = "✓";
+          } else if (idx === activeIdx) {
+            el.classList.add("is-current");
+            if (dot) dot.textContent = String(idx + 1);
+          } else {
+            if (dot) dot.textContent = String(idx + 1);
+          }
+        });
+      }
+    } catch (_err) {}
+  }
+
+  setInterval(pollStatus, 5000);
+})();
+</script>
+{% endblock %}

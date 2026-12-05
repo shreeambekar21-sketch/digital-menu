@@ -1,0 +1,54 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Categories | Admin | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 1rem;color:var(--cocoa);">Menu Categories</h1>
+
+<div class="card" style="margin-bottom:1.25rem;">
+  <h2 style="margin:0 0 0.75rem;font-size:1.05rem;">Add New Category</h2>
+  <form method="post" action="{{ url_for('admin.categories_manage') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create">
+    <div class="form-grid">
+      <div class="field">
+        <label for="cat-name">Category Name</label>
+        <input id="cat-name" name="name" required placeholder="e.g. Street Rolls">
+      </div>
+      <div class="field">
+        <label for="cat-desc">Description</label>
+        <input id="cat-desc" name="description" placeholder="Short subtitle shown to customers">
+      </div>
+      <div class="field">
+        <label for="cat-sort">Sort Order</label>
+        <input id="cat-sort" name="sort_order" type="number" value="10">
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary" style="margin-top:0.8rem;">Add Category</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin:0 0 0.75rem;font-size:1.05rem;">Existing Categories</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Name</th><th>Description</th><th>Order</th><th>Active</th><th>Save</th></tr></thead>
+      <tbody>
+        {% for c in categories %}
+        <tr>
+          <form method="post" action="{{ url_for('admin.categories_manage') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="update">
+            <input type="hidden" name="category_id" value="{{ c.id }}">
+            <td><input name="name" value="{{ c.name }}" required style="padding:0.35rem;border:1px solid var(--border);border-radius:6px;"></td>
+            <td><input name="description" value="{{ c.description }}" style="padding:0.35rem;border:1px solid var(--border);border-radius:6px;width:100%;"></td>
+            <td><input name="sort_order" type="number" value="{{ c.sort_order }}" style="width:70px;padding:0.35rem;border:1px solid var(--border);border-radius:6px;"></td>
+            <td><input type="checkbox" name="active" {% if c.active %}checked{% endif %}></td>
+            <td><button type="submit" class="btn btn-outline btn-sm">Update</button></td>
+          </form>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

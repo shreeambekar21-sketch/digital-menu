@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Staff Dashboard | {{ brand_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ops.css') }}">
+</head>
+<body>
+  <header class="ops-topbar">
+    <div class="ops-brand">
+      <strong style="font-size:1.05rem;letter-spacing:0.04em;">{{ brand_name }}</strong>
+      <span class="ops-badge">Staff Kitchen &amp; Floor</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+      <button type="button" id="sound-toggle-btn" class="btn btn-outline btn-sm">
+        Sound Alert: {{ 'ON' if sound_enabled else 'OFF' }}
+      </button>
+      <button type="button" id="open-staff-order-btn" class="btn btn-primary btn-sm">+ Add Table Order</button>
+      <span style="font-size:0.82rem;color:var(--gold);">{{ operator.display_name if operator else 'Staff' }}</span>
+      <form method="post" action="{{ url_for('staff.logout') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline btn-sm">Logout</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="ops-container">
+    <section aria-labelledby="tables-overview-heading">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+        <h1 id="tables-overview-heading" style="margin:0;font-size:1.2rem;color:var(--cocoa);">Table Overview</h1>
+        <span id="live-sync-status" style="font-size:0.78rem;color:var(--slate);">Live auto-refresh (5s)</span>
+      </div>
+
+      <div id="table-overview-grid" class="tables-strip">
+        {% for t in table_cards %}
+        <div class="table-tile state-{{ t.state }}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:1.05rem;color:var(--cocoa);">{{ t.table_code }}</strong>
+            <span class="state-pill {{ t.state }}">{{ t.state }}</span>
+          </div>
+          <span style="font-size:0.78rem;color:var(--slate);">{{ t.display_name }} &bull; {{ t.capacity }} seats</span>
+          <div style="font-size:0.84rem;font-weight:800;color:var(--cocoa);font-variant-numeric:tabular-nums;">
+            Running Bill: {{ t.running_bill_total | inr }}
+          </div>
+          {% if t.state != 'Available' %}
+          <a href="/billing/table/{{ t.id }}" class="btn btn-outline btn-sm" style="margin-top:0.2rem;">Running Bill / Close</a>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section aria-labelledby="orders-board-heading">
+      <h2 id="orders-board-heading" style="margin:0 0 0.75rem;font-size:1.2rem;color:var(--cocoa);">Live Order Board</h2>
+      <div id="staff-order-board" class="order-board">
+        {% for lane_name, next_status, next_label in [
+          ('New', 'Accepted', 'Accept Order'),
+          ('Accepted', 'Preparing', 'Start Preparing'),
+          ('Preparing', 'Ready', 'Mark Ready'),
+          ('Ready', 'Served', 'Mark Served'),
+          ('Served', None, None)
+        ] %}
+        <div class="order-lane" data-lane="{{ lane_name }}">
+          <div class="lane-header">
+            <span>{{ lane_name }}</span>
+            <span class="lane-count">{{ counts[lane_name] }}</span>
+          </div>
+          {% for o in grouped_orders[lane_name] %}
+          <article class="order-card">
+            <div class="order-card-head">
+              <div>
+                <span class="table-tag">{{ o.table_code }}</span>
+                <div style="font-size:0.78rem;font-weight:700;color:var(--slate);margin-top:0.25rem;">{{ o.order_number }}</div>
+              </div>
+              <div style="text-align:right;">
+                <span class="elapsed-tag">{{ o.elapsed }}</span>
+                <div style="font-size:0.82rem;font-weight:800;color:var(--cocoa);">{{ o.subtotal | inr }}</div>
+              </div>
+            </div>
+
+            <ul style="margin:0;padding-left:1.1rem;font-size:0.86rem;display:flex;flex-direction:column;gap:0.25rem;">
+              {% for item in o['items'] %}
+              <li>
+                <strong>{{ item.quantity }}&times;</strong> {{ item.item_name_snapshot }}
+                <span style="font-size:0.74rem;color:var(--slate);">({{ item.food_type_snapshot }})</span>
+                {% if item.notes %}
+                <div style="font-size:0.78rem;color:var(--terracotta);">Note: {{ item.notes }}</div>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+
+            {% if o.special_notes %}
+            <div class="notes-callout">
+              <strong>Special Instructions:</strong> {{ o.special_notes }}
+            </div>
+            {% endif %}
+
+            {% if next_status %}
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.25rem;">
+              <button type="button" class="btn btn-success btn-sm" style="flex:1;" data-order-status="{{ o.id }}" data-next-status="{{ next_status }}">
+                {{ next_label }}
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" data-reject-order="{{ o.id }}">Reject</button>
+            </div>
+            {% endif %}
+          </article>
+          {% else %}
+          <p style="margin:0;font-size:0.82rem;color:var(--slate);">No {{ lane_name | lower }} orders.</p>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section style="margin-top:1.5rem;">
+      <details class="card">
+        <summary style="cursor:pointer;font-weight:700;color:var(--cocoa);">Recently Cancelled / Rejected Orders ({{ counts['Cancelled'] }})</summary>
+        <div id="cancelled-orders-list" style="margin-top:0.75rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0.75rem;">
+          {% for o in grouped_orders['Cancelled'] %}
+          <div style="padding:0.7rem;border:1px solid var(--border);border-radius:10px;background:var(--danger-bg);">
+            <strong>{{ o.table_code }}</strong> &bull; {{ o.order_number }}
+            <div style="font-size:0.8rem;color:var(--danger);">Reason: {{ o.rejection_reason or 'Cancelled' }}</div>
+          </div>
+          {% else %}
+          <p style="margin:0;font-size:0.84rem;color:var(--slate);">No cancelled orders.</p>
+          {% endfor %}
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <!-- Staff Add Order Modal -->
+  <div id="staff-add-order-modal" style="display:none;position:fixed;inset:0;z-index:100;background:rgba(36,24,18,0.65);align-items:center;justify-content:center;padding:1rem;">
+    <div class="card" style="width:100%;max-width:34rem;max-height:90vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;">
+        <h2 style="margin:0;font-size:1.25rem;color:var(--cocoa);">Add Order to Table</h2>
+        <button type="button" id="close-staff-order-modal" class="btn btn-outline btn-sm">&times;</button>
+      </div>
+      <div id="staff-order-err" class="flash-msg flash-error" style="display:none;"></div>
+      <div class="field" style="margin-bottom:0.8rem;">
+        <label for="staff-order-table">Dining Table</label>
+        <select id="staff-order-table">
+          {% for t in table_cards %}
+          <option value="{{ t.table_code }}">{{ t.table_code }} — {{ t.display_name }} ({{ t.state }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:0.8rem;">
+        <label for="staff-order-item">Menu Item</label>
+        <select id="staff-order-item">
+          {% for m in available_menu %}
+          <option value="{{ m.id }}">{{ m.name }} ({{ m.price | inr }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:0.8rem;">
+        <label for="staff-order-qty">Quantity</label>
+        <input id="staff-order-qty" type="number" min="1" max="50" value="1">
+      </div>
+      <div class="field" style="margin-bottom:1rem;">
+        <label for="staff-order-notes">Special Notes</label>
+        <input id="staff-order-notes" type="text" placeholder="Added by waiter/staff">
+      </div>
+      <button type="button" id="submit-staff-order-btn" class="btn btn-primary" style="width:100%;">Submit Staff Order</button>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+    let soundOn = {{ 'true' if sound_enabled else 'false' }};
+    const knownNewOrderIds = new Set({{ grouped_orders['New'] | map(attribute='id') | list | tojson }});
+    const highlightedOrderIds = new Set();
+
+    const soundBtn = document.getElementById("sound-toggle-btn");
+    if (soundBtn) {
+      soundBtn.addEventListener("click", () => {
+        soundOn = !soundOn;
+        soundBtn.textContent = `Sound Alert: ${soundOn ? "ON" : "OFF"}`;
+      });
+    }
+
+    function playChime() {
+      if (!soundOn) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 660;
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+      } catch (_e) {}
+    }
+
+    async function updateStatus(orderId, status, reason = "") {
+      const resp = await fetch(`/staff/orders/${orderId}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ status, reason }),
+      });
+      if (resp.ok) refreshBoard();
+    }
+
+    document.addEventListener("click", (e) => {
+      const statusBtn = e.target.closest("[data-order-status]");
+      if (statusBtn) {
+        updateStatus(statusBtn.dataset.orderStatus, statusBtn.dataset.nextStatus);
+        return;
+      }
+      const rejectBtn = e.target.closest("[data-reject-order]");
+      if (rejectBtn) {
+        const reason = window.prompt("Enter rejection/cancellation reason (e.g., Item unavailable):", "Item unavailable");
+        if (reason !== null) {
+          updateStatus(rejectBtn.dataset.rejectOrder, "Cancelled", reason.trim() || "Cancelled by staff");
+        }
+      }
+    });
+
+    function esc(s) {
+      const d = document.createElement("div");
+      d.textContent = s || "";
+      return d.innerHTML;
+    }
+
+    const lanes = [
+      { name: "New", next: "Accepted", label: "Accept Order" },
+      { name: "Accepted", next: "Preparing", label: "Start Preparing" },
+      { name: "Preparing", next: "Ready", label: "Mark Ready" },
+      { name: "Ready", next: "Served", label: "Mark Served" },
+      { name: "Served", next: null, label: null },
+    ];
+
+    async function refreshBoard() {
+      try {
+        const resp = await fetch("/staff/api/orders", { cache: "no-store" });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (!data.ok) return;
+
+        let arrivedNew = false;
+        (data.grouped_orders.New || []).forEach(o => {
+          if (!knownNewOrderIds.has(o.id)) {
+            knownNewOrderIds.add(o.id);
+            highlightedOrderIds.add(o.id);
+            arrivedNew = true;
+          }
+        });
+        if (arrivedNew) playChime();
+
+        const tableGrid = document.getElementById("table-overview-grid");
+        if (tableGrid) {
+          tableGrid.innerHTML = data.table_cards.map(t => `
+            <div class="table-tile state-${esc(t.state)}">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong style="font-size:1.05rem;color:var(--cocoa);">${esc(t.table_code)}</strong>
+                <span class="state-pill ${esc(t.state)}">${esc(t.state)}</span>
+              </div>
+              <span style="font-size:0.78rem;color:var(--slate);">${esc(t.display_name)} &bull; ${t.capacity} seats</span>
+              <div style="font-size:0.84rem;font-weight:800;color:var(--cocoa);font-variant-numeric:tabular-nums;">Running Bill: ₹${esc(t.running_bill_total || "0.00")}</div>
+              ${t.state !== "Available" ? `<a href="/billing/table/${t.id}" class="btn btn-outline btn-sm" style="margin-top:0.2rem;">Running Bill / Close</a>` : ""}
+            </div>
+          `).join("");
+        }
+
+        const board = document.getElementById("staff-order-board");
+        if (board) {
+          board.innerHTML = lanes.map(l => {
+            const list = data.grouped_orders[l.name] || [];
+            const cardsHtml = list.length ? list.map(o => `
+              <article class="order-card ${l.name === 'New' && highlightedOrderIds.has(o.id) ? 'is-new-arrival' : ''}">
+                <div class="order-card-head">
+                  <div>
+                    <span class="table-tag">${esc(o.table_code)}</span>
+                    <div style="font-size:0.78rem;font-weight:700;color:var(--slate);margin-top:0.25rem;">${esc(o.order_number)}</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <span class="elapsed-tag">${esc(o.elapsed)}</span>
+                    <div style="font-size:0.82rem;font-weight:800;color:var(--cocoa);">₹${esc(o.subtotal)}</div>
+                  </div>
+                </div>
+                <ul style="margin:0;padding-left:1.1rem;font-size:0.86rem;display:flex;flex-direction:column;gap:0.25rem;">
+                  ${o.items.map(i => `
+                    <li>
+                      <strong>${i.quantity}&times;</strong> ${esc(i.item_name_snapshot)}
+                      <span style="font-size:0.74rem;color:var(--slate);">(${esc(i.food_type_snapshot)})</span>
+                      ${i.notes ? `<div style="font-size:0.78rem;color:var(--terracotta);">Note: ${esc(i.notes)}</div>` : ""}
+                    </li>
+                  `).join("")}
+                </ul>
+                ${o.special_notes ? `<div class="notes-callout"><strong>Special Instructions:</strong> ${esc(o.special_notes)}</div>` : ""}
+                ${l.next ? `
+                  <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.25rem;">
+                    <button type="button" class="btn btn-success btn-sm" style="flex:1;" data-order-status="${o.id}" data-next-status="${l.next}">${l.label}</button>
+                    <button type="button" class="btn btn-danger btn-sm" data-reject-order="${o.id}">Reject</button>
+                  </div>` : ""}
+              </article>
+            `).join("") : `<p style="margin:0;font-size:0.82rem;color:var(--slate);">No ${l.name.toLowerCase()} orders.</p>`;
+            return `
+              <div class="order-lane" data-lane="${l.name}">
+                <div class="lane-header"><span>${l.name}</span><span class="lane-count">${list.length}</span></div>
+                ${cardsHtml}
+              </div>`;
+          }).join("");
+        }
+      } catch (_e) {}
+    }
+
+    setInterval(refreshBoard, 5000);
+
+    // Staff Add Order Modal
+    const modal = document.getElementById("staff-add-order-modal");
+    const openBtn = document.getElementById("open-staff-order-btn");
+    const closeBtn = document.getElementById("close-staff-order-modal");
+    const submitBtn = document.getElementById("submit-staff-order-btn");
+    const errBox = document.getElementById("staff-order-err");
+
+    if (openBtn) openBtn.addEventListener("click", () => { modal.style.display = "flex"; });
+    if (closeBtn) closeBtn.addEventListener("click", () => { modal.style.display = "none"; });
+    if (submitBtn) {
+      submitBtn.addEventListener("click", async () => {
+        errBox.style.display = "none";
+        const resp = await fetch("/staff/orders/add", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({
+            table_code: document.getElementById("staff-order-table").value,
+            items: [{
+              menu_item_id: Number(document.getElementById("staff-order-item").value),
+              quantity: Number(document.getElementById("staff-order-qty").value),
+            }],
+            special_notes: document.getElementById("staff-order-notes").value,
+          }),
+        });
+        const data = await resp.json();
+        if (!data.ok) {
+          errBox.textContent = data.error || "Unable to add order.";
+          errBox.style.display = "block";
+          return;
+        }
+        modal.style.display = "none";
+        refreshBoard();
+      });
+    }
+  })();
+  </script>
+</body>
+</html>

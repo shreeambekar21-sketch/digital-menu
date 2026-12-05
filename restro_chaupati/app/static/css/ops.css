@@ -1,0 +1,363 @@
+/* ==========================================================================
+   RESTRO CHAUPATI — Staff & Admin Operations Design System
+   ========================================================================== */
+:root {
+  --cocoa: #241812;
+  --cocoa-soft: #36251C;
+  --terracotta: #B85C38;
+  --terracotta-dark: #974626;
+  --cream: #FAF6EF;
+  --card: #FFFFFF;
+  --tint: #F3ECE0;
+  --gold: #D6A85F;
+  --charcoal: #263238;
+  --slate: #64748B;
+  --success: #2F855A;
+  --success-bg: #EBF8F1;
+  --warn: #B7791F;
+  --warn-bg: #FEFCBF;
+  --info: #2B6CB0;
+  --info-bg: #EBF8FF;
+  --danger: #C53030;
+  --danger-bg: #FFF5F5;
+  --border: rgba(36, 24, 18, 0.11);
+  --shadow-sm: 0 2px 8px rgba(36, 24, 18, 0.06);
+  --shadow-md: 0 10px 26px rgba(36, 24, 18, 0.09);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--cream);
+  color: var(--charcoal);
+  line-height: 1.45;
+}
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Header */
+.ops-topbar {
+  background: var(--cocoa);
+  color: var(--cream);
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 2px solid rgba(214, 168, 95, 0.35);
+}
+
+.ops-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.ops-badge {
+  background: rgba(214, 168, 95, 0.18);
+  color: var(--gold);
+  border: 1px solid rgba(214, 168, 95, 0.5);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ops-container {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 1.15rem;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-primary { background: var(--terracotta); color: #fff; }
+.btn-primary:hover { background: var(--terracotta-dark); }
+.btn-success { background: var(--success); color: #fff; }
+.btn-info { background: var(--info); color: #fff; }
+.btn-warn { background: var(--warn); color: #fff; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-outline { background: var(--card); color: var(--cocoa); border-color: var(--border); }
+.btn-outline:hover { border-color: var(--gold); }
+.btn-sm { min-height: 34px; padding: 0.32rem 0.7rem; font-size: 0.78rem; }
+
+/* Cards & Grids */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.kpi-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+}
+
+.kpi-label { font-size: 0.75rem; font-weight: 700; color: var(--slate); text-transform: uppercase; letter-spacing: 0.06em; }
+.kpi-value { font-size: 1.6rem; font-weight: 800; color: var(--cocoa); margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
+
+/* Staff Table Grid */
+.tables-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.4rem;
+}
+
+.table-tile {
+  background: var(--card);
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  padding: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.table-tile.state-Occupied { border-color: var(--terracotta); background: #FFFBF8; }
+.table-tile.state-Billing { border-color: var(--warn); background: #FFFEF5; }
+.table-tile.state-Available { border-color: rgba(47, 133, 90, 0.35); }
+
+.state-pill {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+.state-pill.Available { background: var(--success-bg); color: var(--success); }
+.state-pill.Occupied { background: #FEEBC8; color: #9C4221; }
+.state-pill.Billing { background: var(--warn-bg); color: var(--warn); }
+
+/* Staff Order Columns */
+.order-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.order-lane {
+  background: var(--tint);
+  border-radius: 16px;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 800;
+  color: var(--cocoa);
+  font-size: 0.95rem;
+}
+
+.lane-count {
+  background: var(--cocoa);
+  color: var(--gold);
+  border-radius: 999px;
+  padding: 0.12rem 0.55rem;
+  font-size: 0.76rem;
+}
+
+.order-card {
+  background: var(--card);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  padding: 0.85rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.order-card.is-new-arrival {
+  border-color: var(--terracotta);
+  animation: newOrderPulse 1.6s ease-in-out 3;
+}
+
+@keyframes newOrderPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(184, 92, 56, 0.35), var(--shadow-sm);
+    background: var(--card);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(214, 168, 95, 0.45), var(--shadow-md);
+    background: #FFF9EE;
+  }
+}
+
+.order-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.table-tag {
+  background: var(--cocoa);
+  color: var(--gold);
+  font-weight: 800;
+  font-size: 0.92rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 8px;
+}
+
+.elapsed-tag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--terracotta);
+}
+
+.notes-callout {
+  background: #FFF8EC;
+  border-left: 3px solid var(--terracotta);
+  padding: 0.45rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  color: var(--cocoa);
+}
+
+/* Admin Sidebar Layout */
+.admin-shell {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: calc(100vh - 60px);
+}
+
+@media (min-width: 900px) {
+  .admin-shell {
+    grid-template-columns: 240px 1fr;
+  }
+}
+
+.admin-sidebar {
+  background: var(--cocoa-soft);
+  color: var(--cream);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.admin-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: 10px;
+  color: rgba(250, 246, 239, 0.84);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.admin-nav-link:hover,
+.admin-nav-link.is-active {
+  background: rgba(214, 168, 95, 0.18);
+  color: var(--gold);
+}
+
+.admin-main {
+  padding: 1.25rem;
+  max-width: 1220px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+
+.field label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--cocoa);
+  margin-bottom: 0.3rem;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font-family: inherit;
+  font-size: 0.9rem;
+  background: #fff;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.87rem;
+}
+
+table.data-table th,
+table.data-table td {
+  text-align: left;
+  padding: 0.65rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+table.data-table th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--slate);
+}
+
+.flash-msg {
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  margin-bottom: 1rem;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.flash-success { background: var(--success-bg); color: var(--success); border: 1px solid rgba(47,133,90,0.3); }
+.flash-error { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(197,48,48,0.3); }

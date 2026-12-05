@@ -1,0 +1,151 @@
+{% extends "customer/base_customer.html" %}
+{% from "customer/_menu_card.html" import food_card %}
+
+{% block title %}Menu — {{ table.display_name }} | {{ brand_name }}{% endblock %}
+
+{% block header_extra %}
+<button type="button" class="btn-cart-header" data-open-cart aria-label="Open table cart">
+  <span>Cart</span>
+  <span id="header-cart-count" class="cart-count-pill">0</span>
+</button>
+{% endblock %}
+
+{% block content %}
+<section class="menu-hero">
+  <div>
+    <p class="hero-kicker">Seated at {{ table.display_name }} &bull; {{ table.table_code }}</p>
+    <h1 class="hero-heading">Chaupati Classics, Served Fresh</h1>
+    <p class="hero-copy">
+      Explore our live kitchen menu. Tap any dish for ingredients &amp; allergens, add special instructions, and submit orders to your table's running bill.
+    </p>
+  </div>
+  <div class="hero-visual">
+    <img src="{{ url_for('static', filename='images/welcome-hero.jpg') }}" alt="Restro Chaupati spread">
+  </div>
+</section>
+
+<section class="menu-toolbar" aria-label="Menu search and filters">
+  <div class="search-diet-row">
+    <div class="search-box">
+      <span class="search-icon" aria-hidden="true">&#128269;</span>
+      <label for="menu-search" class="sr-only">Search dishes</label>
+      <input id="menu-search" type="search" class="search-input" placeholder="Search dishes, chaat, paneer, chai...">
+    </div>
+    <div class="diet-pills" role="group" aria-label="Dietary preference">
+      <button type="button" class="diet-pill is-active" data-diet-filter="all">All</button>
+      <button type="button" class="diet-pill" data-diet-filter="veg">● Veg</button>
+      <button type="button" class="diet-pill" data-diet-filter="vegan">◆ Vegan</button>
+      <button type="button" class="diet-pill" data-diet-filter="non-veg">▲ Non-Veg</button>
+    </div>
+  </div>
+
+  <div class="category-chips" role="tablist" aria-label="Menu categories">
+    <button type="button" class="category-chip is-active" data-category-filter="all">All Categories</button>
+    {% for cat in categories %}
+    <button type="button" class="category-chip" data-category-filter="{{ cat.id }}">{{ cat.name }}</button>
+    {% endfor %}
+  </div>
+</section>
+
+<div id="empty-filter-results" class="empty-state" hidden>
+  <h2 style="margin:0 0 0.4rem;color:var(--cocoa);font-family:var(--font-display);">No matching dishes</h2>
+  <p style="margin:0;">Try clearing your search or selecting "All" dietary filters.</p>
+</div>
+
+{% for cat in categories %}
+<section class="category-section" data-category-id="{{ cat.id }}" aria-labelledby="cat-heading-{{ cat.id }}">
+  <div class="category-header">
+    <div>
+      <h2 id="cat-heading-{{ cat.id }}" class="category-title">{{ cat.name }}</h2>
+      {% if cat.description %}
+      <p class="category-desc">{{ cat.description }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="menu-grid">
+    {% for item in items_by_category[cat.id] %}
+      {{ food_card(item) }}
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+
+<!-- Sticky Mobile Cart Summary Bar -->
+<div id="sticky-cart-bar" class="sticky-cart-bar" hidden>
+  <div>
+    <div style="font-size:0.74rem;color:var(--gold);text-transform:uppercase;letter-spacing:0.08em;font-weight:700;">Table {{ table.table_code }} Cart</div>
+    <div id="sticky-cart-summary" style="font-weight:700;font-size:0.95rem;">0 items • ₹0.00</div>
+  </div>
+  <button type="button" class="btn-add-item" data-open-cart>View Cart →</button>
+</div>
+
+<!-- Item Detail Modal -->
+<div id="item-detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detail-title" hidden>
+  <div class="modal-sheet">
+    <div class="modal-media">
+      <img id="detail-img" src="" alt="">
+      <button type="button" id="close-detail-modal" class="btn-modal-close" aria-label="Close dish details">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+        <span id="detail-category" style="font-size:0.78rem;font-weight:700;color:var(--terracotta);text-transform:uppercase;letter-spacing:0.08em;"></span>
+        <span id="detail-food-type" class="food-type-badge food-type-veg"></span>
+      </div>
+      <h2 id="detail-title" style="margin:0;font-family:var(--font-display);color:var(--cocoa);font-size:1.45rem;"></h2>
+      <p id="detail-desc" style="margin:0;color:var(--slate);font-size:0.94rem;"></p>
+
+      <div class="detail-info-box">
+        <strong>Ingredients:</strong> <span id="detail-ingredients"></span>
+      </div>
+      <div id="detail-allergen-box" class="detail-info-box" style="background:#FFF8F1;border-color:rgba(184,92,56,0.25);" hidden>
+        <strong>Allergen Info:</strong> <span id="detail-allergens"></span>
+      </div>
+
+      <div>
+        <label for="detail-item-notes" style="display:block;font-size:0.84rem;font-weight:700;color:var(--cocoa);margin-bottom:0.35rem;">
+          Kitchen Customization / Spice Note (Optional)
+        </label>
+        <input id="detail-item-notes" type="text" maxlength="160" placeholder="e.g. Less spicy, extra butter, no onion" style="width:100%;padding:0.6rem 0.8rem;border-radius:10px;border:1px solid var(--border);font-size:0.9rem;">
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.8rem;margin-top:0.35rem;">
+        <div class="qty-stepper" aria-label="Select quantity">
+          <button type="button" id="detail-qty-dec" aria-label="Decrease quantity">−</button>
+          <span id="detail-qty-value">1</span>
+          <button type="button" id="detail-qty-inc" aria-label="Increase quantity">+</button>
+        </div>
+        <button type="button" id="detail-add-btn" class="btn-primary-full" style="flex:1;">Add to Cart</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Slide-over Cart Drawer -->
+<div id="cart-drawer-backdrop" class="drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" aria-hidden="true">
+  <aside class="cart-drawer">
+    <div class="cart-drawer-header">
+      <div>
+        <h2 id="cart-drawer-title" style="margin:0;font-family:var(--font-display);font-size:1.25rem;">Your Table Order</h2>
+        <div style="font-size:0.78rem;color:var(--gold);">{{ table.display_name }} ({{ table.table_code }})</div>
+      </div>
+      <button type="button" id="close-cart-drawer" class="btn-drawer-close" aria-label="Close cart">&times;</button>
+    </div>
+
+    <div id="cart-drawer-items" class="cart-drawer-body"></div>
+
+    <div class="cart-drawer-footer">
+      <div>
+        <label for="cart-order-notes" style="display:block;font-size:0.8rem;font-weight:700;color:var(--cocoa);margin-bottom:0.3rem;">Order Instructions (Optional)</label>
+        <textarea id="cart-order-notes" rows="2" maxlength="250" placeholder="Allergies, serve together, extra plates..." style="width:100%;padding:0.55rem 0.7rem;border-radius:10px;border:1px solid var(--border);font-size:0.86rem;resize:vertical;"></textarea>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:1.05rem;color:var(--cocoa);">
+        <span>Estimated Subtotal</span>
+        <span id="cart-drawer-subtotal" style="font-variant-numeric:tabular-nums;">₹0.00</span>
+      </div>
+      <p style="margin:0;font-size:0.76rem;color:var(--slate);">Final item prices and applicable taxes are verified by the server at submission and billing.</p>
+      <button type="button" id="cart-drawer-review-btn" class="btn-primary-full" disabled>Review &amp; Place Order →</button>
+    </div>
+  </aside>
+</div>
+{% endblock %}

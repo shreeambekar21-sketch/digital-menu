@@ -1,0 +1,133 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Billing & Settings | Admin | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 1rem;color:var(--cocoa);">Restaurant, Invoice &amp; Tax Settings</h1>
+
+<div class="card" style="margin-bottom:1.25rem;">
+  <form method="post" action="{{ url_for('admin.settings_manage') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="form_type" value="restaurant">
+
+    <h2 style="margin:0 0 0.75rem;font-size:1.05rem;">Brand &amp; Legal Invoice Identity</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="s-brand">Restaurant Name</label>
+        <input id="s-brand" name="restaurant_name" value="{{ settings.get('restaurant_name', '') }}" required>
+      </div>
+      <div class="field">
+        <label for="s-tag">Tagline</label>
+        <input id="s-tag" name="tagline" value="{{ settings.get('tagline', '') }}">
+      </div>
+      <div class="field">
+        <label for="s-legal">Legal Business Name (for Invoices)</label>
+        <input id="s-legal" name="legal_name" value="{{ settings.get('legal_name', '') }}">
+      </div>
+      <div class="field">
+        <label for="s-phone">Phone</label>
+        <input id="s-phone" name="phone" value="{{ settings.get('phone', '') }}">
+      </div>
+      <div class="field">
+        <label for="s-addr">Restaurant Address</label>
+        <input id="s-addr" name="address" value="{{ settings.get('address', '') }}">
+      </div>
+      <div class="field">
+        <label for="s-gstin">GSTIN (leave blank if unregistered)</label>
+        <input id="s-gstin" name="gstin" value="{{ settings.get('gstin', '') }}" placeholder="e.g. 27AAAAA0000A1Z5">
+      </div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid var(--border);margin:1.15rem 0;">
+    <h2 style="margin:0 0 0.45rem;font-size:1.05rem;">Tax / GST Configuration (Owner/Accountant Verified)</h2>
+    <p style="margin:0 0 0.85rem;font-size:0.84rem;color:var(--slate);">
+      Tax rules are never hard-coded. Enable tax billing only after confirming GST registration and treatment with the owner/accountant. Changes apply only to new invoices; historical invoices remain locked.
+    </p>
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="s-tax-label">Tax Label</label>
+        <input id="s-tax-label" name="tax_label" value="{{ settings.get('tax_label', 'GST') }}">
+      </div>
+      <div class="field">
+        <label for="s-tax-rate">Total Tax Rate % (split equally into CGST + SGST)</label>
+        <input id="s-tax-rate" name="tax_rate_percent" type="number" step="0.01" min="0" max="40" value="{{ settings.get('tax_rate_percent', '0.00') }}">
+      </div>
+      <div class="field">
+        <label for="s-inv-prefix">Invoice Number Prefix</label>
+        <input id="s-inv-prefix" name="invoice_prefix" value="{{ settings.get('invoice_prefix', 'RC-INV-') }}">
+      </div>
+      <div class="field">
+        <label for="s-svc-rate">Approved Service Charge %</label>
+        <input id="s-svc-rate" name="service_charge_percent" type="number" step="0.01" min="0" max="20" value="{{ settings.get('service_charge_percent', '0.00') }}">
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:0.45rem;margin:0.9rem 0;">
+      <label style="font-size:0.86rem;font-weight:600;">
+        <input type="checkbox" name="tax_verified" {% if settings.get('tax_verified') == '1' %}checked{% endif %}>
+        Owner / accountant has verified the restaurant's GST registration and tax treatment
+      </label>
+      <label style="font-size:0.86rem;font-weight:600;">
+        <input type="checkbox" name="tax_enabled" {% if settings.get('tax_enabled') == '1' %}checked{% endif %}>
+        Enable tax calculation on finalized invoices
+      </label>
+      <label style="font-size:0.86rem;font-weight:600;">
+        <input type="checkbox" name="tax_inclusive" {% if settings.get('tax_inclusive') == '1' %}checked{% endif %}>
+        Menu prices are already tax-inclusive (do not add tax on top)
+      </label>
+      <label style="font-size:0.86rem;font-weight:600;">
+        <input type="checkbox" name="service_charge_enabled" {% if settings.get('service_charge_enabled') == '1' %}checked{% endif %}>
+        Enable approved service charge
+      </label>
+    </div>
+
+    <hr style="border:none;border-top:1px solid var(--border);margin:1.15rem 0;">
+    <h2 style="margin:0 0 0.6rem;font-size:1.05rem;">Staff Terminal Policies</h2>
+    <div style="display:flex;flex-direction:column;gap:0.45rem;margin-bottom:1rem;">
+      <label style="font-size:0.86rem;font-weight:600;">
+        <input type="checkbox" name="sound_notifications_enabled" {% if settings.get('sound_notifications_enabled') == '1' %}checked{% endif %}>
+        Enable optional sound notifications on Staff Dashboard
+      </label>
+      <label style="font-size:0.86rem;font-weight:600;">
+        <input type="checkbox" name="shared_device_mode_enabled" {% if settings.get('shared_device_mode_enabled') == '1' %}checked{% endif %}>
+        Allow shared restaurant device mode (restricted strictly to allowlisted IPs)
+      </label>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save Settings</button>
+  </form>
+</div>
+
+<div class="card" style="margin-bottom:1.25rem;">
+  <h2 style="margin:0 0 0.75rem;font-size:1.05rem;">Reset Staff PIN</h2>
+  {% for u in staff_users %}
+  <form method="post" action="{{ url_for('admin.settings_manage') }}" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:end;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="form_type" value="staff_pin">
+    <input type="hidden" name="user_id" value="{{ u.id }}">
+    <div class="field" style="flex:1;min-width:180px;">
+      <label for="pin-{{ u.id }}">New PIN for {{ u.display_name }} ({{ u.username }})</label>
+      <input id="pin-{{ u.id }}" name="new_pin" type="password" minlength="4" required placeholder="4+ digit/char PIN">
+    </div>
+    <button type="submit" class="btn btn-outline">Update PIN</button>
+  </form>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2 style="margin:0 0 0.75rem;font-size:1.05rem;">Change Admin Password</h2>
+  <form method="post" action="{{ url_for('admin.settings_manage') }}" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:end;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="form_type" value="admin_password">
+    <div class="field" style="flex:1;min-width:180px;">
+      <label for="curr-admin-pw">Current Password</label>
+      <input id="curr-admin-pw" name="current_password" type="password" required autocomplete="current-password">
+    </div>
+    <div class="field" style="flex:1;min-width:180px;">
+      <label for="new-admin-pw">New Password (8+ chars)</label>
+      <input id="new-admin-pw" name="new_password" type="password" minlength="8" required autocomplete="new-password">
+    </div>
+    <button type="submit" class="btn btn-outline">Update Password</button>
+  </form>
+</div>
+{% endblock %}

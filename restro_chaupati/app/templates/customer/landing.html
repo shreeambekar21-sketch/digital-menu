@@ -1,0 +1,64 @@
+{% extends "customer/base_customer.html" %}
+{% block title %}{{ brand_name }} — {{ brand_tagline }}{% endblock %}
+
+{% block content %}
+<section class="menu-hero">
+  <div>
+    <p class="hero-kicker">Fresh &bull; Vibrant &bull; Made to Order</p>
+    <h1 class="hero-heading">Welcome to {{ brand_name }}</h1>
+    <p class="hero-copy">
+      {{ table_prompt or "Scan the QR code at your dining table to browse the live menu, customize spice levels, and send your order straight to our kitchen." }}
+    </p>
+  </div>
+  <div class="hero-visual">
+    <img src="{{ url_for('static', filename='images/welcome-hero.jpg') }}" alt="Signature spread at Restro Chaupati">
+  </div>
+</section>
+
+<section aria-labelledby="select-table-heading" style="margin-bottom: 2rem;">
+  <div class="category-header">
+    <div>
+      <h2 id="select-table-heading" class="category-title">Choose Your Dining Table</h2>
+      <p class="category-desc">Open a table menu directly (matches scanning that table's QR code).</p>
+    </div>
+  </div>
+  <div class="table-grid">
+    {% for t in tables %}
+    <a href="{{ url_for('customer.menu', table=t.table_code) }}" class="table-card-link">
+      <span class="table-card-code">{{ t.table_code }}</span>
+      <strong style="font-size: 0.92rem;">{{ t.display_name }}</strong>
+      <span style="font-size: 0.78rem; color: var(--slate);">Up to {{ t.capacity }} guests</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+{% if featured_items %}
+<section aria-labelledby="featured-heading">
+  <div class="category-header">
+    <div>
+      <h2 id="featured-heading" class="category-title">Signature Highlights</h2>
+      <p class="category-desc">Select your table above to customize and order these house favorites.</p>
+    </div>
+  </div>
+  <div class="menu-grid">
+    {% for item in featured_items %}
+    <article class="food-card">
+      <div class="food-card-media">
+        <img src="{{ item.image_path or url_for('static', filename='images/welcome-hero.jpg') }}" alt="{{ item.name }}" class="food-card-img">
+        <span class="featured-ribbon">Chef's Pick</span>
+      </div>
+      <div class="food-card-body">
+        <h3 class="food-title">{{ item.name }}</h3>
+        <p class="food-desc">{{ item.description }}</p>
+        <div class="food-card-footer">
+          <span class="food-price">{{ item.price | inr }}</span>
+          <a href="{{ url_for('customer.menu', table=tables[0].table_code) if tables else '#' }}" class="btn-add-item" style="text-decoration:none;display:inline-flex;align-items:center;">View Menu</a>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

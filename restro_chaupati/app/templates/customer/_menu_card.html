@@ -1,0 +1,73 @@
+{% macro food_card(item) %}
+{% set type_lower = item.food_type | lower %}
+{% if item.food_type == 'Veg' %}
+  {% set type_icon = '●' %}
+  {% set type_label = 'VEG' %}
+{% elif item.food_type == 'Vegan' %}
+  {% set type_icon = '◆' %}
+  {% set type_label = 'VEGAN' %}
+{% elif item.food_type == 'Non-Veg' %}
+  {% set type_icon = '▲' %}
+  {% set type_label = 'NON-VEG' %}
+{% else %}
+  {% set type_icon = '◉' %}
+  {% set type_label = 'EGG' %}
+{% endif %}
+<article
+  class="food-card {% if not item.available %}is-unavailable{% endif %}"
+  data-item-id="{{ item.id }}"
+  data-name="{{ item.name }}"
+  data-description="{{ item.description }}"
+  data-ingredients="{{ item.ingredients }}"
+  data-allergens="{{ item.allergens }}"
+  data-food-type="{{ item.food_type }}"
+  data-price="{{ item.price }}"
+  data-image="{{ item.image_path or url_for('static', filename='images/welcome-hero.jpg') }}"
+  data-category-name="{{ item.category_name }}"
+  data-available="{{ 1 if item.available else 0 }}"
+>
+  <div class="food-card-media">
+    <img
+      src="{{ item.image_path or url_for('static', filename='images/welcome-hero.jpg') }}"
+      alt="{{ item.name }}"
+      class="food-card-img"
+      loading="lazy"
+      onerror="this.src='{{ url_for('static', filename='images/welcome-hero.jpg') }}'"
+    >
+    {% if item.featured and item.available %}
+    <span class="featured-ribbon">Chef's Pick</span>
+    {% endif %}
+    {% if not item.available %}
+    <span class="sold-out-ribbon">Sold Out</span>
+    {% endif %}
+  </div>
+
+  <div class="food-card-body">
+    <div class="food-meta-row">
+      <span class="food-type-badge food-type-{{ type_lower }}" aria-label="{{ item.food_type }}">
+        <span aria-hidden="true">{{ type_icon }}</span> {{ type_label }}
+      </span>
+      <span class="availability-pill {% if item.available %}is-available{% else %}is-soldout{% endif %}">
+        {% if item.available %}Available{% else %}Unavailable{% endif %}
+      </span>
+    </div>
+
+    <h3 class="food-title">{{ item.name }}</h3>
+    <p class="food-desc">{{ item.description }}</p>
+
+    <div class="food-card-footer">
+      <span class="food-price">{{ item.price | inr }}</span>
+      <div class="food-card-actions">
+        <button type="button" class="btn-details" data-open-detail="{{ item.id }}">Details</button>
+        <div data-card-action-slot>
+          {% if item.available %}
+          <button type="button" class="btn-add-item" data-card-add="{{ item.id }}">+ Add</button>
+          {% else %}
+          <button type="button" class="btn-add-item" disabled aria-disabled="true">Unavailable</button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</article>
+{% endmacro %}

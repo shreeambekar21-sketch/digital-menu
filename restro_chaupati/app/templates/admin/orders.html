@@ -1,0 +1,46 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Orders | Admin | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 1rem;color:var(--cocoa);">Order History</h1>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Table</th>
+          <th>Status</th>
+          <th>Items</th>
+          <th>Subtotal</th>
+          <th>Notes / Rejection</th>
+          <th>Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr>
+          <td><strong>{{ o.order_number }}</strong></td>
+          <td>{{ o.table_code }}</td>
+          <td>{{ o.status }}</td>
+          <td>
+            {% for i in o['items'] %}
+              <div>{{ i.quantity }}&times; {{ i.item_name_snapshot }}</div>
+            {% endfor %}
+          </td>
+          <td><strong>{{ o.subtotal | inr }}</strong></td>
+          <td>
+            {% if o.special_notes %}<div>Note: {{ o.special_notes }}</div>{% endif %}
+            {% if o.rejection_reason %}<div style="color:var(--danger);">{{ o.rejection_reason }}</div>{% endif %}
+          </td>
+          <td style="font-size:0.78rem;color:var(--slate);">{{ o.created_at }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="color:var(--slate);">No orders recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ title }} | RESTRO CHAUPATI</title>
+</head>
+<body style="font-family: system-ui, sans-serif; background: #FAF6EF; color: #263238; padding: 2rem;">
+  <main style="max-width: 34rem; margin: 3rem auto; background: #fff; border-radius: 16px; padding: 2rem; border: 1px solid rgba(36,24,18,0.08);">
+    <p style="font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; color: #B85C38; margin: 0 0 0.5rem;">RESTRO CHAUPATI</p>
+    <h1 style="margin: 0 0 0.75rem; color: #241812;">{{ title }}</h1>
+    <p style="margin: 0 0 1.25rem; color: #64748B;">{{ message }}</p>
+    {% if code != 200 %}
+    <a href="/" style="display: inline-block; background: #B85C38; color: #fff; text-decoration: none; padding: 0.7rem 1.25rem; border-radius: 10px; font-weight: 600;">Return Home</a>
+    {% endif %}
+  </main>
+</body>
+</html>

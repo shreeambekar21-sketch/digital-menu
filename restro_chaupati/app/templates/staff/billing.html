@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Billing — {{ table.table_code }} | {{ brand_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ops.css') }}">
+</head>
+<body>
+  <header class="ops-topbar">
+    <div class="ops-brand">
+      <strong>{{ brand_name }}</strong>
+      <span class="ops-badge">Table Billing &bull; {{ table.table_code }}</span>
+    </div>
+    <a href="{{ url_for('staff.dashboard') }}" class="btn btn-outline btn-sm">← Back to Staff Board</a>
+  </header>
+
+  <main class="ops-container" style="max-width:1050px;">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+      <div class="flash-msg {{ 'flash-error' if cat == 'error' else 'flash-success' }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% if not table_session %}
+    <div class="card">
+      <h1 style="margin:0 0 0.5rem;color:var(--cocoa);">{{ table.display_name }} ({{ table.table_code }})</h1>
+      <p style="margin:0;color:var(--slate);">There is no open dining session for this table right now.</p>
+    </div>
+    {% else %}
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem;">
+      <div>
+        <h1 style="margin:0;color:var(--cocoa);">{{ table.display_name }} ({{ table.table_code }})</h1>
+        <span class="state-pill {{ 'Billing' if table_session.status == 'BILLING' else 'Occupied' }}">
+          Session #{{ table_session.id }} &bull; {{ table_session.status }}
+        </span>
+      </div>
+      {% if invoices %}
+      <form method="post" action="{{ url_for('billing.close_session', table_id=table.id) }}" onsubmit="return confirm('Close dining session and mark table Available?');" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-success">Close Session &amp; Free Table</button>
+      </form>
+      {% endif %}
+    </div>
+
+    {% set final_inv = (invoices | selectattr('invoice_type', 'equalto', 'FINAL') | list | first) %}
+
+    {% if not final_inv %}
+    <div class="card" style="margin-bottom:1.25rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;">
+        <h2 style="margin:0;font-size:1.15rem;color:var(--cocoa);">Provisional Running Bill</h2>
+        <span class="ops-badge" style="background:var(--warn-bg);color:var(--warn);border-color:rgba(183,121,31,0.3);">Provisional until finalized</span>
+      </div>
+
+      {% if lines %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Order #</th><th>Item</th><th>Qty</th><th>Unit Price</th><th>Line Total</th></tr></thead>
+          <tbody>
+            {% for l in lines %}
+            <tr>
+              <td>{{ l.order_number }}</td>
+              <td><strong>{{ l.name }}</strong></td>
+              <td>{{ l.quantity }}</td>
+              <td>{{ l.unit_price | inr }}</td>
+              <td><strong>{{ l.line_total | inr }}</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div style="margin-top:1rem;padding:1rem;background:var(--tint);border-radius:12px;display:grid;gap:0.35rem;max-width:360px;margin-left:auto;">
+        <div style="display:flex;justify-content:space-between;"><span>Subtotal</span><strong>{{ breakdown.subtotal | inr }}</strong></div>
+        {% if breakdown.service_charge != '0.00' %}
+        <div style="display:flex;justify-content:space-between;"><span>Service Charge</span><strong>{{ breakdown.service_charge | inr }}</strong></div>
+        {% endif %}
+        {% if breakdown.tax_enabled %}
+        <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><span>{{ breakdown.taxable_value | inr }}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span>CGST</span><span>{{ breakdown.cgst_amount | inr }}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span>SGST</span><span>{{ breakdown.sgst_amount | inr }}</span></div>
+        {% else %}
+        <div style="font-size:0.78rem;color:var(--slate);">Tax billing not enabled (owner/accountant verification pending).</div>
+        {% endif %}
+        <div style="display:flex;justify-content:space-between;font-size:1.12rem;font-weight:800;border-top:1px solid var(--border);padding-top:0.4rem;color:var(--cocoa);">
+          <span>Estimated Total</span><span>{{ breakdown.total | inr }}</span>
+        </div>
+      </div>
+
+      <form method="post" action="{{ url_for('billing.finalize_bill', table_id=table.id) }}" style="margin-top:1.1rem;border-top:1px solid var(--border);padding-top:1rem;display:flex;flex-wrap:wrap;gap:0.8rem;align-items:end;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field" style="width:160px;">
+          <label for="bill-discount">Discount (₹)</label>
+          <input id="bill-discount" name="discount" type="number" step="0.01" min="0" value="0.00">
+        </div>
+        <div class="field" style="flex:1;min-width:220px;">
+          <label for="bill-notes">Invoice Notes (Optional)</label>
+          <input id="bill-notes" name="notes" type="text" placeholder="Optional note">
+        </div>
+        <button type="submit" class="btn btn-primary">Finalize &amp; Lock Invoice</button>
+      </form>
+      {% else %}
+      <p style="margin:0;color:var(--slate);">No active/billable items in this session yet.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if invoices %}
+    <h2 style="margin:0 0 0.75rem;color:var(--cocoa);">Finalized &amp; Locked Invoices</h2>
+    {% for inv in invoices %}
+    {% set psum = payment_summaries[inv.id] %}
+    <div class="card" style="margin-bottom:1rem;border-left:4px solid {{ 'var(--success)' if psum.is_fully_paid else 'var(--terracotta)' }};">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:0.85rem;">
+        <div>
+          <strong style="font-size:1.15rem;color:var(--cocoa);">{{ inv.invoice_number }}</strong>
+          <span class="ops-badge" style="background:var(--tint);color:var(--cocoa);margin-left:0.4rem;">{{ inv.invoice_type }} &bull; LOCKED</span>
+          <div style="font-size:0.8rem;color:var(--slate);">Issued {{ inv.issued_at }} &bull; Taxable {{ inv.taxable_value | inr }} &bull; Tax ({{ inv.tax_rate_percent }}%): {{ sum_inr(inv.cgst_amount, inv.sgst_amount) }}</div>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <a href="{{ url_for('billing.print_invoice', invoice_id=inv.id) }}" target="_blank" class="btn btn-outline btn-sm">Print View</a>
+          <a href="{{ url_for('billing.download_invoice_pdf', invoice_id=inv.id) }}" class="btn btn-outline btn-sm">Download PDF</a>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:1.5rem;padding:0.75rem;background:var(--cream);border-radius:10px;margin-bottom:0.9rem;">
+        <div><span style="font-size:0.76rem;color:var(--slate);">Invoice Total</span><br><strong>{{ inv.total | inr }}</strong></div>
+        <div><span style="font-size:0.76rem;color:var(--slate);">Paid</span><br><strong style="color:var(--success);">{{ psum.paid_amount | inr }}</strong></div>
+        <div><span style="font-size:0.76rem;color:var(--slate);">Balance Due</span><br><strong style="color:{{ 'var(--success)' if psum.is_fully_paid else 'var(--danger)' }};">{{ psum.balance_due | inr }}</strong></div>
+      </div>
+
+      <!-- Payment Recording Panel (P7 wired right here!) -->
+      {% if inv.invoice_type != 'CREDIT_NOTE' and not psum.is_fully_paid %}
+      <div style="display:flex;flex-wrap:wrap;gap:0.8rem;align-items:end;margin-bottom:0.85rem;">
+        <form method="post" action="/payments/record/{{ inv.id }}" style="display:flex;flex-wrap:wrap;gap:0.6rem;align-items:end;flex:1;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="field" style="width:140px;">
+            <label for="pm-{{ inv.id }}">Method</label>
+            <select id="pm-{{ inv.id }}" name="method">
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI (QR/Counter)</option>
+              <option value="Card">Card</option>
+            </select>
+          </div>
+          <div class="field" style="width:140px;">
+            <label for="pa-{{ inv.id }}">Amount (₹)</label>
+            <input id="pa-{{ inv.id }}" name="amount" type="number" step="0.01" min="0.01" max="{{ psum.balance_due }}" value="{{ psum.balance_due }}" required>
+          </div>
+          <div class="field" style="flex:1;min-width:150px;">
+            <label for="pr-{{ inv.id }}">Reference (Optional)</label>
+            <input id="pr-{{ inv.id }}" name="reference" type="text" placeholder="UTR / slip ref">
+          </div>
+          <button type="submit" class="btn btn-success btn-sm">Record Payment</button>
+        </form>
+
+        <form method="post" action="/payments/online/initiate/{{ inv.id }}" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-info btn-sm">Initiate Online UPI</button>
+        </form>
+      </div>
+      {% endif %}
+
+      {% if psum.payments %}
+      <div class="table-wrap" style="margin-bottom:0.75rem;">
+        <table class="data-table">
+          <thead><tr><th>Method</th><th>Amount</th><th>Status</th><th>Ref</th><th>Time</th><th>Refund</th></tr></thead>
+          <tbody>
+            {% for p in psum.payments %}
+            <tr>
+              <td>{{ p.method }}</td>
+              <td><strong>{{ p.amount | inr }}</strong></td>
+              <td>{{ p.status }}</td>
+              <td style="font-size:0.78rem;">{{ p.gateway_reference or '—' }}</td>
+              <td style="font-size:0.78rem;color:var(--slate);">{{ p.paid_at or p.created_at }}</td>
+              <td>
+                {% if p.status == 'Paid' %}
+                <form method="post" action="{{ url_for('payments.refund_payment', payment_id=p.id) }}" onsubmit="return confirm('Confirm refund of ₹{{ p.amount }} ({{ p.method }})?');" style="display:flex;gap:0.35rem;align-items:center;margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input name="reason" type="text" required minlength="3" placeholder="Refund reason (required)" style="padding:0.3rem 0.5rem;border:1px solid var(--border);border-radius:6px;font-size:0.78rem;min-width:140px;">
+                  <button type="submit" class="btn btn-danger btn-sm">Refund</button>
+                </form>
+                {% elif p.status == 'Refunded' %}
+                <span style="font-size:0.76rem;color:var(--danger);font-weight:700;">Refunded</span>
+                {% else %}
+                <span style="font-size:0.76rem;color:var(--slate);">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      {% if inv.invoice_type == 'FINAL' %}
+      <details style="margin-bottom:0.55rem;">
+        <summary style="cursor:pointer;font-size:0.84rem;font-weight:700;color:var(--terracotta);">+ Issue Supplementary Invoice (Post-Finalization Adjustment)</summary>
+        <form method="post" action="{{ url_for('billing.create_supplementary', invoice_id=inv.id) }}" style="margin-top:0.65rem;display:flex;flex-wrap:wrap;gap:0.6rem;align-items:end;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="field" style="flex:1;min-width:200px;">
+            <label>Additional Item / Adjustment Description</label>
+            <input name="description" required placeholder="e.g. Late dessert add-on">
+          </div>
+          <div class="field" style="width:140px;">
+            <label>Amount (₹)</label>
+            <input name="amount" type="number" step="0.01" min="1.00" required>
+          </div>
+          <button type="submit" class="btn btn-outline btn-sm">Issue Supplementary</button>
+        </form>
+      </details>
+
+      {% if psum.paid_amount != '0.00' %}
+      <details>
+        <summary style="cursor:pointer;font-size:0.84rem;font-weight:700;color:var(--danger);">− Issue Credit Note (Paid Invoice Adjustment)</summary>
+        <form method="post" action="{{ url_for('billing.create_credit_note', invoice_id=inv.id) }}" onsubmit="return confirm('Confirm issuing a Credit Note against paid invoice {{ inv.invoice_number }}?');" style="margin-top:0.65rem;display:flex;flex-wrap:wrap;gap:0.6rem;align-items:end;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="field" style="flex:1;min-width:200px;">
+            <label for="cn-reason-{{ inv.id }}">Credit Note Reason (Compulsory)</label>
+            <input id="cn-reason-{{ inv.id }}" name="reason" required minlength="3" placeholder="e.g. Dish quality issue / billing correction">
+          </div>
+          <div class="field" style="width:140px;">
+            <label for="cn-amt-{{ inv.id }}">Credit Amount (₹)</label>
+            <input id="cn-amt-{{ inv.id }}" name="amount" type="number" step="0.01" min="0.01" max="{{ inv.total }}" required>
+          </div>
+          <button type="submit" class="btn btn-danger btn-sm">Issue Credit Note</button>
+        </form>
+      </details>
+      {% endif %}
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
+    {% endif %}
+  </main>
+</body>
+</html>

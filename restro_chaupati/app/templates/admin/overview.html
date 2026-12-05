@@ -1,0 +1,173 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Overview | Admin | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 1rem;color:var(--cocoa);">Restaurant Overview</h1>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Active Menu Dishes</div>
+    <div class="kpi-value">{{ stats.menu_count }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Available Now</div>
+    <div class="kpi-value" style="color:var(--success);">{{ stats.available_count }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Active Tables</div>
+    <div class="kpi-value">{{ stats.table_count }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Open Table Sessions</div>
+    <div class="kpi-value" style="color:var(--terracotta);">{{ stats.open_sessions }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Finalized Billed</div>
+    <div class="kpi-value">{{ stats.total_billed | inr }}</div>
+  </div>
+</div>
+
+<!-- Chart.js Analytics Row -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem;margin-bottom:1.25rem;">
+  <div class="card" style="border-top:3px solid var(--terracotta);">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.65rem;">
+      <h2 style="margin:0;font-size:1.05rem;color:var(--cocoa);">Last 7 Days Sales (₹)</h2>
+      <span style="font-size:0.76rem;color:var(--slate);">Finalized Net Invoices</span>
+    </div>
+    <div style="position:relative;height:240px;">
+      <canvas id="sales-7d-chart" aria-label="Last 7 days sales chart"></canvas>
+    </div>
+  </div>
+
+  <div class="card" style="border-top:3px solid var(--gold);">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.65rem;">
+      <h2 style="margin:0;font-size:1.05rem;color:var(--cocoa);">Top 5 Dishes</h2>
+      <span style="font-size:0.76rem;color:var(--slate);">By Quantity Ordered</span>
+    </div>
+    {% if chart_dishes.labels %}
+    <div style="position:relative;height:240px;">
+      <canvas id="top-dishes-chart" aria-label="Top 5 ordered dishes chart"></canvas>
+    </div>
+    {% else %}
+    <p style="margin:2rem 0;text-align:center;color:var(--slate);font-size:0.88rem;">No dish orders recorded yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;">
+    <h2 style="margin:0;font-size:1.1rem;color:var(--cocoa);">Recent Orders</h2>
+    <a href="{{ url_for('admin.orders_view') }}" class="btn btn-outline btn-sm">View All Orders</a>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Table</th>
+          <th>Status</th>
+          <th>Source</th>
+          <th>Items</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in recent_orders %}
+        <tr>
+          <td><strong>{{ o.order_number }}</strong></td>
+          <td>{{ o.table_code }}</td>
+          <td>{{ o.status }}</td>
+          <td>{{ o.created_by_role }}</td>
+          <td>{{ o['items'] | length }} line(s)</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" style="color:var(--slate);">No orders placed yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  if (typeof Chart === "undefined") return;
+
+  const salesData = {{ chart_sales | tojson }};
+  const dishesData = {{ chart_dishes | tojson }};
+
+  const salesCanvas = document.getElementById("sales-7d-chart");
+  if (salesCanvas) {
+    new Chart(salesCanvas, {
+      type: "bar",
+      data: {
+        labels: salesData.labels,
+        datasets: [{
+          label: "Sales (₹)",
+          data: salesData.values,
+          backgroundColor: "rgba(184, 92, 56, 0.86)",
+          borderColor: "#241812",
+          borderWidth: 1.5,
+          borderRadius: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => " ₹" + Number(ctx.parsed.y || 0).toFixed(2)
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            grid: { color: "rgba(36, 24, 18, 0.08)" },
+            ticks: { color: "#263238" }
+          },
+          x: {
+            grid: { display: false },
+            ticks: { color: "#263238" }
+          }
+        }
+      }
+    });
+  }
+
+  const dishesCanvas = document.getElementById("top-dishes-chart");
+  if (dishesCanvas && dishesData.labels.length) {
+    new Chart(dishesCanvas, {
+      type: "bar",
+      data: {
+        labels: dishesData.labels,
+        datasets: [{
+          label: "Qty Ordered",
+          data: dishesData.values,
+          backgroundColor: ["#241812", "#B85C38", "#D6A85F", "#2F855A", "#64748B"],
+          borderRadius: 8
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: {
+            beginAtZero: true,
+            ticks: { precision: 0, color: "#263238" },
+            grid: { color: "rgba(36, 24, 18, 0.08)" }
+          },
+          y: {
+            grid: { display: false },
+            ticks: { color: "#241812", font: { weight: "600" } }
+          }
+        }
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

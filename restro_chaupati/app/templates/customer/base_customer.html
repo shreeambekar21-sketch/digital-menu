@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ brand_name }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/customer.css') }}">
+</head>
+<body>
+  <div id="customer-app" data-table-code="{{ table.table_code if table else '' }}">
+
+    {% if show_welcome %}
+    <section id="welcome-overlay" class="welcome-overlay" aria-label="Welcome to Restro Chaupati">
+      <div class="welcome-media-layer" aria-hidden="true">
+        <img
+          src="{{ url_for('static', filename='images/welcome-hero.jpg') }}"
+          alt=""
+          class="welcome-poster-img"
+          onerror="this.style.display='none'"
+        >
+        <video
+          class="welcome-video"
+          autoplay
+          muted
+          loop
+          playsinline
+          preload="none"
+          poster="{{ url_for('static', filename='images/welcome-hero.jpg') }}"
+        >
+          <source src="{{ url_for('static', filename='video/welcome.mp4') }}" type="video/mp4">
+        </video>
+        <canvas id="welcome-canvas" class="welcome-canvas"></canvas>
+        <div class="welcome-vignette"></div>
+      </div>
+
+      <div class="welcome-content">
+        <div class="welcome-emblem" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+            <path d="M18 4L22 10H14L18 4Z" stroke="#D6A85F" stroke-width="1.6" stroke-linejoin="round"/>
+            <circle cx="18" cy="19" r="9" stroke="#D6A85F" stroke-width="1.6"/>
+            <path d="M12 20C13.5 16.8 16 15.5 18 15.5C20 15.5 22.5 16.8 24 20" stroke="#FAF6EF" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M11 30H25" stroke="#D6A85F" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <p class="welcome-eyebrow">WELCOME TO</p>
+        <h1 class="welcome-title">{{ brand_name }}</h1>
+        <div class="welcome-divider" aria-hidden="true"></div>
+        <p class="welcome-tagline">{{ brand_tagline }}</p>
+        {% if table %}
+        <div class="welcome-table-pill">Dining at {{ table.display_name }} ({{ table.table_code }})</div>
+        {% endif %}
+        <div class="welcome-actions">
+          <button type="button" id="skip-welcome-btn" class="btn-skip-welcome">
+            Skip / Explore Menu <span aria-hidden="true">→</span>
+          </button>
+          <div class="welcome-progress-track" aria-hidden="true">
+            <div class="welcome-progress-bar"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="{{ url_for('customer.menu', table=table.table_code) if table else url_for('customer.landing') }}" class="brand-link">
+          <span class="brand-mark" aria-hidden="true">RC</span>
+          <span class="brand-text">
+            <span class="brand-name">{{ brand_name }}</span>
+            <span class="brand-sub">{{ brand_tagline }}</span>
+          </span>
+        </a>
+
+        <div class="header-actions">
+          {% if table %}
+          <span class="table-badge" aria-label="Dining table {{ table.table_code }}">
+            Table {{ table.table_code }}
+          </span>
+          {% endif %}
+          {% if show_welcome %}
+          <button type="button" id="replay-welcome-btn" class="btn-replay-intro" title="Replay welcome intro">
+            Intro
+          </button>
+          {% endif %}
+          {% block header_extra %}{% endblock %}
+        </div>
+      </div>
+    </header>
+
+    <main class="page-shell">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+      <strong>{{ brand_name }}</strong> &bull; {{ brand_tagline }}<br>
+      <span>Freshly prepared to order &bull; Scan table QR to order directly</span>
+    </footer>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/customer.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

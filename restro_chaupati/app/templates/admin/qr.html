@@ -1,0 +1,50 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Table QR Codes | Admin | {{ brand_name }}{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 1rem;color:var(--cocoa);">Table QR Code Generator</h1>
+
+<div class="card" style="margin-bottom:1.25rem;">
+  {% if not qr_ready %}
+  <div class="flash-msg flash-error" style="margin-bottom:0.75rem;">
+    <strong>Production QR Generation Locked:</strong> {{ qr_message }}
+  </div>
+  <p style="margin:0;color:var(--slate);font-size:0.88rem;">
+    Per deployment rules, table QR cards must never point to <code>localhost</code> or plain <code>http://</code>. Set <code>APP_BASE_URL=https://your-domain.com</code> in your environment configuration once deployed, then return here to download printable QR cards.
+  </p>
+  {% else %}
+  <div class="flash-msg flash-success" style="margin-bottom:0.5rem;">
+    Production Base URL Verified: <strong>{{ base_url }}</strong>
+  </div>
+  <p style="margin:0;color:var(--slate);font-size:0.86rem;">
+    Download each table's branded PNG card below and test scanning it against its exact table label before laminating.
+  </p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Table Code</th><th>Name</th><th>Target QR URL</th><th>Download</th></tr></thead>
+      <tbody>
+        {% for t in tables %}
+        <tr>
+          <td><strong>{{ t.table_code }}</strong></td>
+          <td>{{ t.display_name }}</td>
+          <td style="font-size:0.82rem;color:var(--slate);">
+            {% if qr_ready %}{{ t.target_url }}{% else %}<em>Locked until HTTPS APP_BASE_URL is configured</em>{% endif %}
+          </td>
+          <td>
+            {% if qr_ready %}
+            <a href="{{ url_for('admin.download_table_qr', table_code=t.table_code) }}" class="btn btn-primary btn-sm">Download QR PNG</a>
+            {% else %}
+            <button type="button" class="btn btn-outline btn-sm" disabled>Locked</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

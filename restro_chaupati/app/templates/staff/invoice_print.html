@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ invoice.invoice_number }} | {{ identity.get('restaurant_name', brand_name) }}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; color: #1E293B; margin: 0; padding: 1.5rem; background: #FAF6EF; }
+    .sheet { max-width: 680px; margin: 0 auto; background: #fff; padding: 2rem; border-radius: 12px; border: 1px solid #E2E8F0; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+    th, td { padding: 0.5rem 0.4rem; border-bottom: 1px solid #E2E8F0; text-align: left; }
+    th.num, td.num { text-align: right; }
+    .no-print { margin-bottom: 1rem; display: flex; gap: 0.6rem; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .sheet { border: none; padding: 0; }
+      .no-print { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="no-print">
+      <button onclick="window.print()" style="background:#B85C38;color:#fff;border:none;padding:0.55rem 1rem;border-radius:8px;font-weight:700;cursor:pointer;">Print Invoice</button>
+      <a href="{{ url_for('billing.download_invoice_pdf', invoice_id=invoice.id) }}" style="background:#241812;color:#D6A85F;text-decoration:none;padding:0.55rem 1rem;border-radius:8px;font-weight:700;">Download PDF</a>
+    </div>
+
+    <header style="border-bottom:2px solid #241812;padding-bottom:0.8rem;margin-bottom:1rem;">
+      <h1 style="margin:0 0 0.2rem;color:#241812;">{{ identity.get('restaurant_name', brand_name) }}</h1>
+      {% if identity.get('legal_name') %}<div>{{ identity.get('legal_name') }}</div>{% endif %}
+      <div style="font-size:0.86rem;color:#475569;">{{ identity.get('address', '') }} {% if identity.get('phone') %}&bull; {{ identity.get('phone') }}{% endif %}</div>
+      {% if identity.get('gstin') %}<div style="font-size:0.86rem;"><strong>GSTIN:</strong> {{ identity.get('gstin') }}</div>{% endif %}
+    </header>
+
+    <div style="display:flex;justify-content:space-between;font-size:0.88rem;margin-bottom:1rem;">
+      <div>
+        <div><strong>Invoice #:</strong> {{ invoice.invoice_number }}</div>
+        <div><strong>Type:</strong> {{ invoice.invoice_type }}</div>
+      </div>
+      <div style="text-align:right;">
+        <div><strong>Table:</strong> {{ invoice.table_display_name }} ({{ invoice.table_code }})</div>
+        <div><strong>Issued:</strong> {{ invoice.issued_at }}</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr>
+      </thead>
+      <tbody>
+        {% for l in lines %}
+        <tr>
+          <td>{{ l.name }}</td>
+          <td class="num">{{ l.quantity }}</td>
+          <td class="num">{{ l.unit_price | inr }}</td>
+          <td class="num">{{ l.line_total | inr }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div style="max-width:280px;margin-left:auto;font-size:0.9rem;display:grid;gap:0.3rem;">
+      <div style="display:flex;justify-content:space-between;"><span>Subtotal</span><span>{{ invoice.subtotal | inr }}</span></div>
+      {% if invoice.discount != '0.00' %}
+      <div style="display:flex;justify-content:space-between;"><span>Discount</span><span>-{{ invoice.discount | inr }}</span></div>
+      {% endif %}
+      {% if details.get('service_charge', '0.00') != '0.00' %}
+      <div style="display:flex;justify-content:space-between;"><span>Service Charge</span><span>{{ details.get('service_charge') | inr }}</span></div>
+      {% endif %}
+      {% if invoice.tax_rate_percent != '0.00' %}
+      <div style="display:flex;justify-content:space-between;"><span>Taxable Value</span><span>{{ invoice.taxable_value | inr }}</span></div>
+      <div style="display:flex;justify-content:space-between;"><span>CGST ({{ half_rate }}%)</span><span>{{ invoice.cgst_amount | inr }}</span></div>
+      <div style="display:flex;justify-content:space-between;"><span>SGST ({{ half_rate }}%)</span><span>{{ invoice.sgst_amount | inr }}</span></div>
+      {% endif %}
+      <div style="display:flex;justify-content:space-between;font-weight:800;font-size:1.05rem;border-top:1.5px solid #241812;padding-top:0.35rem;">
+        <span>Grand Total</span><span>{{ invoice.total | inr }}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;"><span>Paid</span><span>{{ payment_summary.paid_amount | inr }}</span></div>
+      <div style="display:flex;justify-content:space-between;"><span>Balance Due</span><span>{{ payment_summary.balance_due | inr }}</span></div>
+    </div>
+
+    <p style="margin-top:1.75rem;text-align:center;font-size:0.82rem;color:#64748B;">Thank you for dining with {{ brand_name }}!</p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Login | {{ brand_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ops.css') }}">
+</head>
+<body style="display:grid;place-items:center;min-height:100vh;padding:1rem;background:var(--cocoa);">
+  <main class="card" style="width:100%;max-width:26rem;padding:1.75rem;">
+    <p style="margin:0 0 0.25rem;font-size:0.75rem;letter-spacing:0.16em;text-transform:uppercase;color:var(--terracotta);font-weight:700;">{{ brand_name }}</p>
+    <h1 style="margin:0 0 0.35rem;font-size:1.55rem;color:var(--cocoa);">Admin &amp; Owner Login</h1>
+    <p style="margin:0 0 1.2rem;font-size:0.86rem;color:var(--slate);">Manage menu items, pricing, tables, billing configuration, and reports.</p>
+
+    {% if error %}
+    <div class="flash-msg flash-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('admin.login', next=request.args.get('next', '')) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field" style="margin-bottom:0.85rem;">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" required autofocus autocomplete="username">
+      </div>
+      <div class="field" style="margin-bottom:1.1rem;">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Sign In to Admin</button>
+    </form>
+  </main>
+</body>
+</html>
